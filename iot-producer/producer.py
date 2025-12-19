@@ -1,34 +1,32 @@
-import pandas as pd
+from kafka import KafkaProducer, errors
 import time
+import json
 import random
 from datetime import datetime
-from pathlib import Path
 
-# Output CSV inside container
-OUTPUT_FILE = Path("/app/data/iot_data.csv")
+# Retry jusqu'à ce que Kafka soit prêt
+while True:
+    try:
+        producer = KafkaProducer(
+            bootstrap_servers=['kafka:9092'],  # nom du service Docker
+            value_serializer=lambda v: json.dumps(v).encode('utf-8')
+        )
+        print("[INFO] Connecté à Kafka")
+        break
+    except errors.NoBrokersAvailable:
+        print("[WARN] Kafka non prêt, nouvelle tentative dans 5s...")
+        time.sleep(5)
 
-# Simulated IoT devices
+# Ensuite ton code de génération de données
 devices = ["sensor-1", "sensor-2", "sensor-3"]
 
 while True:
-    # Generate random sensor data
     data = {
-        "device_id": [random.choice(devices)],
-        "temperature": [round(random.uniform(20, 40), 2)],
-        "humidity": [round(random.uniform(30, 90), 2)],
-        "timestamp": [datetime.utcnow().isoformat()]
+        "device_id": random.choice(devices),
+        "temperature": round(random.uniform(20, 40), 2),
+        "humidity": round(random.uniform(30, 90), 2),
+        "timestamp": datetime.utcnow().isoformat()
     }
-    
-    df = pd.DataFrame(data)
-
-    # Append to CSV or create new
-    if OUTPUT_FILE.exists():
-        df.to_csv(OUTPUT_FILE, mode='a', header=False, index=False)
-    else:
-        df.to_csv(OUTPUT_FILE, index=False)
-
-    # Print row for Docker logs (flush ensures real-time output)
-    print(df.to_dict(orient="records")[0], flush=True)
-
-    # Wait 2 seconds before generating next row
+    producer.send('iot-data', value=data)
+    print(f"[SENT] {data}", flush=True)
     time.sleep(2)
