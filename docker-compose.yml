@@ -1,0 +1,34 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: iotdb
+      POSTGRES_USER: iotuser
+      POSTGRES_PASSWORD: iotpass
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml
+
+  producer:
+    build: ./iot-producer
+    volumes:
+      - ./data:/app/data   # shared folder for CSV
+
+  spark:
+    build: ./spark-app
+    depends_on:
+      - postgres
+    volumes:
+      - ./data:/app/data   # same folder as producer
+    environment:
+      - POSTGRES_HOST=postgres
